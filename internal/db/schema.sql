@@ -2,10 +2,10 @@
 -- PostgreSQL database dump
 --
 
-\restrict niC6CaU8kcBoR7Cko5tjNnwBZ4fAXAYkWNVvjzNjKZUQaMwcRVYCuNKEf3OqunG
+\restrict 9RCQhGQx8uk3Qvv6bDyg8VnHDRGnr3gNZWnHC10aTBTrO6xiLfSPhJ7zoLVSAd0
 
 -- Dumped from database version 18.6 (Debian 18.6-1.pgdg13+2)
--- Dumped by pg_dump version 18.6 (Debian 18.6-1.pgdg13+2)
+-- Dumped by pg_dump version 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -183,5 +183,5 @@ ALTER TABLE ONLY public.users
 -- PostgreSQL database dump complete
 --
 
-\unrestrict niC6CaU8kcBoR7Cko5tjNnwBZ4fAXAYkWNVvjzNjKZUQaMwcRVYCuNKEf3OqunG
+\unrestrict 9RCQhGQx8uk3Qvv6bDyg8VnHDRGnr3gNZWnHC10aTBTrO6xiLfSPhJ7zoLVSAd0
 

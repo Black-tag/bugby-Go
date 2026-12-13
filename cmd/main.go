@@ -63,7 +63,7 @@ func main() {
 		log.Fatal(err)
 	}
 	if err = db.Ping(); err != nil {
-		log.Fatal("failed to connect to database", "err", err)
+		log.Fatalf("failed to connect to database: %v (start Postgres: make db-up, then make bootstrap)", err)
 	}
 	dbQueries := database.New(db)
 

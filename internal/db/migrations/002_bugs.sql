@@ -10,4 +10,4 @@ CREATE TABLE bugs (
 );
 
 -- +goose Down
-DROP TABLES bugs;
+DROP TABLE bugs;

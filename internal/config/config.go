@@ -1,9 +1,11 @@
 package config
 
 import (
-	"github.com/joho/godotenv"
+	"fmt"
 	"log/slog"
 	"os"
+
+	"github.com/joho/godotenv"
 )
 
 type Config struct {
@@ -14,16 +16,14 @@ type Config struct {
 }
 
 func LoadConfig() (Config, error) {
-	if err := godotenv.Load(); err != nil {
-		slog.Warn("no .env file found, using environment variables")
-
-	}
+	_ = godotenv.Load()
 	if os.Getenv("APP_ENV") != "production" {
-		if err := godotenv.Load(".env"); err != nil {
+		if err := godotenv.Load(".env.development"); err != nil {
 			slog.Warn("no .env.development file found, using environment variables")
-
 		}
 	}
+	_ = godotenv.Load(".env")
+
 	cfg := Config{
 		AppEnv: os.Getenv("APP_ENV"),
 		DBURL:  os.Getenv("DB_URL"),
@@ -34,7 +34,9 @@ func LoadConfig() (Config, error) {
 	if cfg.Port == "" {
 		cfg.Port = "8080"
 	}
+	if cfg.DBURL == "" {
+		return Config{}, fmt.Errorf("DB_URL is not set (see .env.development; run: make bootstrap)")
+	}
 
 	return cfg, nil
-
 }
