@@ -113,28 +113,77 @@ func (q *Queries) GetRoleByID(ctx context.Context, id uuid.UUID) (uuid.UUID, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, created_at, updated_at, email, password_hash
+SELECT id, username, email, password_hash, role_id, created_at, updated_at, deleted_at
 FROM users
-WHERE email = $1
+WHERE email = $1 AND deleted_at IS NULL
 `
 
-type GetUserByEmailRow struct {
-	ID           uuid.UUID
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	Email        string
-	PasswordHash string
-}
-
-func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error) {
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
 	row := q.db.QueryRowContext(ctx, getUserByEmail, email)
-	var i GetUserByEmailRow
+	var i User
 	err := row.Scan(
 		&i.ID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Username,
 		&i.Email,
 		&i.PasswordHash,
+		&i.RoleID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getRoleByName = `-- name: GetRoleByName :one
+SELECT id, name, description, created_at
+FROM roles
+WHERE name = $1
+`
+
+func (q *Queries) GetRoleByName(ctx context.Context, name string) (Role, error) {
+	row := q.db.QueryRowContext(ctx, getRoleByName, name)
+	var i Role
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getUserWithRoleByID = `-- name: GetUserWithRoleByID :one
+SELECT
+    u.id,
+    u.username,
+    u.email,
+    u.created_at,
+    u.updated_at,
+    r.name AS role_name
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.id = $1 AND u.deleted_at IS NULL
+`
+
+type GetUserWithRoleByIDRow struct {
+	ID        uuid.UUID
+	Username  string
+	Email     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	RoleName  string
+}
+
+func (q *Queries) GetUserWithRoleByID(ctx context.Context, id uuid.UUID) (GetUserWithRoleByIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getUserWithRoleByID, id)
+	var i GetUserWithRoleByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RoleName,
 	)
 	return i, err
 }

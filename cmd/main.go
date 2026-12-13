@@ -94,7 +94,7 @@ func main() {
 	// authMiddleware2 := middleware.RevokeTokenAthenticate(cfg.DB)
 
 	mux := http.NewServeMux()
-	users.RegisterRoutes(mux, dbQueries)
+	users.RegisterRoutes(mux, dbQueries, users.RouteOptions{})
 	// muxWithMetrics := loggingMiddleware(mux)
 
 	// // protected := authMiddleware(middleware.Authorization(enforcer)(http.HandlerFunc(cfg.DeleteBugByIDHandler)))

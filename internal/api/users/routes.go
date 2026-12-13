@@ -4,13 +4,29 @@ import (
 	"net/http"
 
 	"github.com/blacktag/bugby-Go/internal/database"
-	"github.com/blacktag/bugby-Go/internal/validation"
 )
 
-func RegisterRoutes(mux *http.ServeMux, db *database.Queries) {
+// Middleware is standard http middleware, composable per route in RegisterRoutes.
+type Middleware func(http.Handler) http.Handler
+
+// RouteOptions attaches middleware chains to specific user routes without coupling to concrete implementations.
+type RouteOptions struct {
+	CreateUser   []Middleware
+	GetUserByID  []Middleware
+}
+
+func RegisterRoutes(mux *http.ServeMux, db *database.Queries, opts RouteOptions) {
 	userRepo := NewRepository(db)
 	userService := NewUserService(userRepo)
-	userHandler := NewUserHandler(userService, validation.NewValidator())
+	userHandler := NewUserHandler(userService)
 
-	mux.HandleFunc("POST /api/v2/users", userHandler.CreateUserHandler)
+	mux.Handle("POST /api/v2/users", chain(opts.CreateUser, http.HandlerFunc(userHandler.CreateUser)))
+	mux.Handle("GET /api/v2/users/{id}", chain(opts.GetUserByID, http.HandlerFunc(userHandler.GetUserByID)))
+}
+
+func chain(middlewares []Middleware, handler http.Handler) http.Handler {
+	for i := len(middlewares) - 1; i >= 0; i-- {
+		handler = middlewares[i](handler)
+	}
+	return handler
 }

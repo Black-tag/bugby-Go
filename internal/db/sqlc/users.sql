@@ -12,13 +12,46 @@ VALUES (
 RETURNING *;
 
 -- name: GetUserByEmail :one
-SELECT id, created_at, updated_at, email, password_hash
+SELECT id, username, email, password_hash, role_id, created_at, updated_at, deleted_at
 FROM users
-WHERE email = $1;
+WHERE email = $1 AND deleted_at IS NULL;
+
+-- name: GetUserWithRoleByID :one
+SELECT
+    u.id,
+    u.username,
+    u.email,
+    u.created_at,
+    u.updated_at,
+    r.name AS role_name
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.id = $1 AND u.deleted_at IS NULL;
+
+-- name: GetRoleByName :one
+SELECT id, name, description, created_at
+FROM roles
+WHERE name = $1;
+
+-- name: GetUserByID :one
+SELECT id, username, email, password_hash, role_id, created_at, updated_at, deleted_at
+FROM users
+WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: UpdateUser :one
+UPDATE users
+SET
+    username = $2,
+    email = $3,
+    password_hash = $4,
+    role_id = $5,
+    updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id, username, email, password_hash, role_id, created_at, updated_at, deleted_at;
 
 -- name: UpdateUserCredentials :exec
 UPDATE users
-SET 
+SET
     email = $1,
     password_hash = $2,
     updated_at = Now()
@@ -27,11 +60,12 @@ WHERE id = $3;
 -- name: GetRoleByID :one
 SELECT role_id FROM users WHERE id = $1;
 
-
 -- name: GetAllUsers :many
 SELECT * FROM users
 ORDER BY created_at DESC;
 
--- name: DeleteuserByID :exec
-DELETE FROM users
-WHERE id = $1;
+-- name: DeleteUserByID :one
+UPDATE users
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id;
