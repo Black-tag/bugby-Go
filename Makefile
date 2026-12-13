@@ -6,7 +6,7 @@ BUILD_DIR := bin
 MAIN_FILE := cmd/main.go
 DOCKER_COMPOSE := docker compose
 
-.PHONY: all build run test lint clean docker-up docker-down help
+.PHONY: all build run test lint clean docker-up docker-down db-up bootstrap sqlc migrate dev help
 
 all: build
 
@@ -44,6 +44,27 @@ lint:
 clean:
 	@echo "Cleaning up..."
 	@rm -rf $(BUILD_DIR)
+
+## db-up: Start Postgres + Redis only (local port 5433)
+db-up:
+	@echo "Starting Postgres and Redis..."
+	@$(DOCKER_COMPOSE) up -d db redis
+
+## bootstrap: Migrate DB, refresh schema.sql, run sqlc generate
+bootstrap:
+	@chmod +x scripts/local_migrate_and_generate.sh
+	@./scripts/local_migrate_and_generate.sh
+
+## sqlc: Regenerate database package from queries
+sqlc:
+	@sqlc generate
+
+## migrate: Run goose migrations (uses .env DB_URL if set)
+migrate:
+	@goose -dir internal/db/migrations postgres "$${DB_URL:-postgres://postgres:postgres@localhost:5433/bugby?sslmode=disable}" up
+
+## dev: Start DB, bootstrap schema/sqlc, run API
+dev: db-up bootstrap run
 
 ## docker-up: Start Docker services
 docker-up:

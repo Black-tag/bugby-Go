@@ -54,14 +54,18 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
-const deleteuserByID = `-- name: DeleteuserByID :exec
-DELETE FROM users
-WHERE id = $1
+const deleteUserByID = `-- name: DeleteUserByID :one
+UPDATE users
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id
 `
 
-func (q *Queries) DeleteuserByID(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, deleteuserByID, id)
-	return err
+func (q *Queries) DeleteUserByID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, deleteUserByID, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const getAllUsers = `-- name: GetAllUsers :many
@@ -112,36 +116,149 @@ func (q *Queries) GetRoleByID(ctx context.Context, id uuid.UUID) (uuid.UUID, err
 	return role_id, err
 }
 
-const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, created_at, updated_at, email, password_hash
-FROM users
-WHERE email = $1
+const getRoleByName = `-- name: GetRoleByName :one
+SELECT id, name, description, created_at
+FROM roles
+WHERE name = $1
 `
 
-type GetUserByEmailRow struct {
-	ID           uuid.UUID
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	Email        string
-	PasswordHash string
-}
-
-func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error) {
-	row := q.db.QueryRowContext(ctx, getUserByEmail, email)
-	var i GetUserByEmailRow
+func (q *Queries) GetRoleByName(ctx context.Context, name string) (Role, error) {
+	row := q.db.QueryRowContext(ctx, getRoleByName, name)
+	var i Role
 	err := row.Scan(
 		&i.ID,
+		&i.Name,
+		&i.Description,
 		&i.CreatedAt,
-		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id, username, email, password_hash, role_id, created_at, updated_at, deleted_at
+FROM users
+WHERE email = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByEmail, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
 		&i.Email,
 		&i.PasswordHash,
+		&i.RoleID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getUserByID = `-- name: GetUserByID :one
+SELECT id, username, email, password_hash, role_id, created_at, updated_at, deleted_at
+FROM users
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByID, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.RoleID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getUserWithRoleByID = `-- name: GetUserWithRoleByID :one
+SELECT
+    u.id,
+    u.username,
+    u.email,
+    u.created_at,
+    u.updated_at,
+    r.name AS role_name
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.id = $1 AND u.deleted_at IS NULL
+`
+
+type GetUserWithRoleByIDRow struct {
+	ID        uuid.UUID
+	Username  string
+	Email     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	RoleName  string
+}
+
+func (q *Queries) GetUserWithRoleByID(ctx context.Context, id uuid.UUID) (GetUserWithRoleByIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getUserWithRoleByID, id)
+	var i GetUserWithRoleByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RoleName,
+	)
+	return i, err
+}
+
+const updateUser = `-- name: UpdateUser :one
+UPDATE users
+SET
+    username = $2,
+    email = $3,
+    password_hash = $4,
+    role_id = $5,
+    updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id, username, email, password_hash, role_id, created_at, updated_at, deleted_at
+`
+
+type UpdateUserParams struct {
+	ID           uuid.UUID
+	Username     string
+	Email        string
+	PasswordHash string
+	RoleID       uuid.UUID
+}
+
+func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, updateUser,
+		arg.ID,
+		arg.Username,
+		arg.Email,
+		arg.PasswordHash,
+		arg.RoleID,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.PasswordHash,
+		&i.RoleID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const updateUserCredentials = `-- name: UpdateUserCredentials :exec
 UPDATE users
-SET 
+SET
     email = $1,
     password_hash = $2,
     updated_at = Now()

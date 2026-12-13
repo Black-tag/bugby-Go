@@ -63,14 +63,10 @@ func main() {
 		log.Fatal(err)
 	}
 	if err = db.Ping(); err != nil {
-		log.Fatal("failed to connect to database", "err", err)
+		log.Fatalf("failed to connect to database: %v (start Postgres: make db-up, then make bootstrap)", err)
 	}
 	dbQueries := database.New(db)
 
-	// err = caching.InitCache()
-	// if err != nil {
-	// 	log.Fatal("failed to init cache: ", err)
-	// }
 	if err = caching.InitCache(); err != nil {
 		log.Fatal("failed to initialize cache", "err", err)
 	}
@@ -98,7 +94,7 @@ func main() {
 	// authMiddleware2 := middleware.RevokeTokenAthenticate(cfg.DB)
 
 	mux := http.NewServeMux()
-	users.RegisterRoutes(mux, dbQueries)
+	users.RegisterRoutes(mux, dbQueries, users.RouteOptions{})
 	// muxWithMetrics := loggingMiddleware(mux)
 
 	// // protected := authMiddleware(middleware.Authorization(enforcer)(http.HandlerFunc(cfg.DeleteBugByIDHandler)))
@@ -129,7 +125,6 @@ func main() {
 
 	server := &http.Server{
 		Addr: ":" + cfg.Port,
-		// Handler: muxWithLimiter,
 		Handler: mux,
 	}
 
