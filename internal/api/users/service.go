@@ -102,14 +102,7 @@ func (service *UserService) ListUsers(ctx context.Context, query url.Values) (Us
 
 	items := make([]UserResponse, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, userResponseFromRow(database.GetUserWithRoleByIDRow{
-			ID:        row.ID,
-			Username:  row.Username,
-			Email:     row.Email,
-			CreatedAt: row.CreatedAt,
-			UpdatedAt: row.UpdatedAt,
-			RoleName:  row.RoleName,
-		}))
+		items = append(items, userResponseFromRow(database.GetUserWithRoleByIDRow(row)))
 	}
 
 	return UserListResponse{

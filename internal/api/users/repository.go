@@ -113,14 +113,7 @@ func (repo *userRepository) ListUsers(ctx context.Context, params ListUsersParam
 	}
 	rows := make([]database.ListUsersRow, len(filtered))
 	for i, row := range filtered {
-		rows[i] = database.ListUsersRow{
-			ID:        row.ID,
-			Username:  row.Username,
-			Email:     row.Email,
-			CreatedAt: row.CreatedAt,
-			UpdatedAt: row.UpdatedAt,
-			RoleName:  row.RoleName,
-		}
+		rows[i] = database.ListUsersRow(row)
 	}
 	return rows, nil
 }
