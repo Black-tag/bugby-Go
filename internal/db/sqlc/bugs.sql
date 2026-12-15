@@ -52,6 +52,32 @@ FROM bugs
 WHERE deleted_at IS NULL
 ORDER BY created_at DESC;
 
+-- name: ListBugs :many
+SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
+FROM bugs
+WHERE deleted_at IS NULL
+  AND (
+    $3 = ''
+    OR title ILIKE '%' || $3 || '%'
+    OR description ILIKE '%' || $3 || '%'
+    OR status ILIKE '%' || $3 || '%'
+    OR priority ILIKE '%' || $3 || '%'
+  )
+ORDER BY created_at DESC
+LIMIT $1 OFFSET $2;
+
+-- name: CountBugs :one
+SELECT COUNT(*)::bigint
+FROM bugs
+WHERE deleted_at IS NULL
+  AND (
+    $1 = ''
+    OR title ILIKE '%' || $1 || '%'
+    OR description ILIKE '%' || $1 || '%'
+    OR status ILIKE '%' || $1 || '%'
+    OR priority ILIKE '%' || $1 || '%'
+  );
+
 -- name: GetUserSpecificBugs :many
 SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
 FROM bugs

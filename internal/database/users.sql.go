@@ -12,6 +12,26 @@ import (
 	"github.com/google/uuid"
 )
 
+const countUsers = `-- name: CountUsers :one
+SELECT COUNT(*)::bigint
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.deleted_at IS NULL
+  AND (
+    $1 = ''
+    OR u.username ILIKE '%' || $1 || '%'
+    OR u.email ILIKE '%' || $1 || '%'
+    OR r.name ILIKE '%' || $1 || '%'
+  )
+`
+
+func (q *Queries) CountUsers(ctx context.Context, dollar_1 interface{}) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUsers, dollar_1)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, created_at, updated_at, email, username, role_id, password_hash)
 VALUES (
@@ -212,6 +232,72 @@ func (q *Queries) GetUserWithRoleByID(ctx context.Context, id uuid.UUID) (GetUse
 		&i.RoleName,
 	)
 	return i, err
+}
+
+const listUsers = `-- name: ListUsers :many
+SELECT
+    u.id,
+    u.username,
+    u.email,
+    u.created_at,
+    u.updated_at,
+    r.name AS role_name
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.deleted_at IS NULL
+  AND (
+    $3 = ''
+    OR u.username ILIKE '%' || $3 || '%'
+    OR u.email ILIKE '%' || $3 || '%'
+    OR r.name ILIKE '%' || $3 || '%'
+  )
+ORDER BY u.created_at DESC
+LIMIT $1 OFFSET $2
+`
+
+type ListUsersParams struct {
+	Limit   int32
+	Offset  int32
+	Column3 interface{}
+}
+
+type ListUsersRow struct {
+	ID        uuid.UUID
+	Username  string
+	Email     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	RoleName  string
+}
+
+func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUsers, arg.Limit, arg.Offset, arg.Column3)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersRow
+	for rows.Next() {
+		var i ListUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.Email,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RoleName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateUser = `-- name: UpdateUser :one

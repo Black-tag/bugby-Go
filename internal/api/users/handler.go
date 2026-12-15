@@ -35,6 +35,18 @@ func (handler *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	utils.RespondWithJSON(w, http.StatusCreated, user)
 }
 
+func (handler *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
+	logger := slog.Default().With("handler", "ListUsers")
+
+	result, err := handler.service.ListUsers(r.Context(), r.URL.Query())
+	if err != nil {
+		writeUserServiceError(w, logger, err, "list users failed", "cannot list users")
+		return
+	}
+
+	utils.RespondWithJSON(w, http.StatusOK, result)
+}
+
 func (handler *UserHandler) GetUserByID(w http.ResponseWriter, r *http.Request) {
 	logger := slog.Default().With("handler", "GetUserByID")
 

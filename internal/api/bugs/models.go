@@ -39,3 +39,10 @@ type BugResponse struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 }
+
+type BugListResponse struct {
+	Items []BugResponse `json:"items"`
+	Total int64         `json:"total"`
+	Limit int           `json:"limit"`
+	Skip  int           `json:"skip"`
+}

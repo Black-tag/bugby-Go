@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/blacktag/bugby-Go/internal/database"
@@ -75,6 +76,49 @@ func (service *UserService) CreateUser(ctx context.Context, payload map[string]a
 		Role:      role.Name,
 		CreatedAt: user.CreatedAt,
 		UpdatedAt: user.UpdatedAt,
+	}, nil
+}
+
+func (service *UserService) ListUsers(ctx context.Context, query url.Values) (UserListResponse, error) {
+	search, limit, skip, err := utils.ParseListParams(query)
+	if err != nil {
+		return UserListResponse{}, err
+	}
+	search = strings.TrimSpace(search)
+
+	listParams := ListUsersParams{
+		Search: search,
+		Limit:  int32(limit),
+		Offset: int32(skip),
+	}
+
+	rows, err := service.repo.ListUsers(ctx, listParams)
+	if err != nil {
+		return UserListResponse{}, err
+	}
+
+	total, err := service.repo.CountUsers(ctx, search)
+	if err != nil {
+		return UserListResponse{}, err
+	}
+
+	items := make([]UserResponse, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, userResponseFromRow(database.GetUserWithRoleByIDRow{
+			ID:        row.ID,
+			Username:  row.Username,
+			Email:     row.Email,
+			CreatedAt: row.CreatedAt,
+			UpdatedAt: row.UpdatedAt,
+			RoleName:  row.RoleName,
+		}))
+	}
+
+	return UserListResponse{
+		Items: items,
+		Total: total,
+		Limit: limit,
+		Skip:  skip,
 	}, nil
 }
 

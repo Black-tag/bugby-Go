@@ -3,6 +3,7 @@ package bugs
 import (
 	"context"
 	"errors"
+	"net/url"
 	"strings"
 
 	"github.com/blacktag/bugby-Go/internal/database"
@@ -82,6 +83,40 @@ func (service *BugService) CreateBug(ctx context.Context, payload map[string]any
 	}
 
 	return bugResponseFrom(bug), nil
+}
+
+func (service *BugService) ListBugs(ctx context.Context, query url.Values) (BugListResponse, error) {
+	search, limit, skip, err := utils.ParseListParams(query)
+	if err != nil {
+		return BugListResponse{}, err
+	}
+	search = strings.TrimSpace(search)
+
+	bugs, err := service.repo.ListBugs(ctx, ListBugsParams{
+		Search: search,
+		Limit:  int32(limit),
+		Offset: int32(skip),
+	})
+	if err != nil {
+		return BugListResponse{}, err
+	}
+
+	total, err := service.repo.CountBugs(ctx, search)
+	if err != nil {
+		return BugListResponse{}, err
+	}
+
+	items := make([]BugResponse, 0, len(bugs))
+	for _, bug := range bugs {
+		items = append(items, bugResponseFrom(bug))
+	}
+
+	return BugListResponse{
+		Items: items,
+		Total: total,
+		Limit: limit,
+		Skip:  skip,
+	}, nil
 }
 
 func (service *BugService) GetBugByID(ctx context.Context, id string) (BugResponse, error) {

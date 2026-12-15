@@ -64,6 +64,38 @@ SELECT role_id FROM users WHERE id = $1;
 SELECT * FROM users
 ORDER BY created_at DESC;
 
+-- name: ListUsers :many
+SELECT
+    u.id,
+    u.username,
+    u.email,
+    u.created_at,
+    u.updated_at,
+    r.name AS role_name
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.deleted_at IS NULL
+  AND (
+    $3 = ''
+    OR u.username ILIKE '%' || $3 || '%'
+    OR u.email ILIKE '%' || $3 || '%'
+    OR r.name ILIKE '%' || $3 || '%'
+  )
+ORDER BY u.created_at DESC
+LIMIT $1 OFFSET $2;
+
+-- name: CountUsers :one
+SELECT COUNT(*)::bigint
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.deleted_at IS NULL
+  AND (
+    $1 = ''
+    OR u.username ILIKE '%' || $1 || '%'
+    OR u.email ILIKE '%' || $1 || '%'
+    OR r.name ILIKE '%' || $1 || '%'
+  );
+
 -- name: DeleteUserByID :one
 UPDATE users
 SET deleted_at = NOW(), updated_at = NOW()

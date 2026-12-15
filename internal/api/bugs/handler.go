@@ -35,6 +35,18 @@ func (handler *BugHandler) CreateBug(w http.ResponseWriter, r *http.Request) {
 	utils.RespondWithJSON(w, http.StatusCreated, bug)
 }
 
+func (handler *BugHandler) ListBugs(w http.ResponseWriter, r *http.Request) {
+	logger := slog.Default().With("handler", "ListBugs")
+
+	result, err := handler.service.ListBugs(r.Context(), r.URL.Query())
+	if err != nil {
+		writeBugServiceError(w, logger, err, "list bugs failed", "cannot list bugs")
+		return
+	}
+
+	utils.RespondWithJSON(w, http.StatusOK, result)
+}
+
 func (handler *BugHandler) GetBugByID(w http.ResponseWriter, r *http.Request) {
 	logger := slog.Default().With("handler", "GetBugByID")
 
