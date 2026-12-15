@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/blacktag/bugby-Go/internal/database"
+	"github.com/blacktag/bugby-Go/internal/utils"
 	"github.com/google/uuid"
 )
 
@@ -70,13 +71,25 @@ func (repo *bugRepository) DeleteBugByID(ctx context.Context, id uuid.UUID) erro
 }
 
 func (repo *bugRepository) ListBugs(ctx context.Context, params ListBugsParams) ([]database.Bug, error) {
-	return repo.db.ListBugs(ctx, database.ListBugsParams{
-		Limit:   params.Limit,
-		Offset:  params.Offset,
-		Column3: params.Search,
+	term := utils.NormalizeSearchTerm(params.Search)
+	page := database.ListBugsParams{
+		PageOffset: params.Offset,
+		PageLimit:  params.Limit,
+	}
+	if term == "" {
+		return repo.db.ListBugs(ctx, page)
+	}
+	return repo.db.ListBugsFiltered(ctx, database.ListBugsFilteredParams{
+		SearchTerm: term,
+		PageOffset: params.Offset,
+		PageLimit:  params.Limit,
 	})
 }
 
 func (repo *bugRepository) CountBugs(ctx context.Context, search string) (int64, error) {
-	return repo.db.CountBugs(ctx, search)
+	term := utils.NormalizeSearchTerm(search)
+	if term == "" {
+		return repo.db.CountBugs(ctx)
+	}
+	return repo.db.CountBugsFiltered(ctx, term)
 }

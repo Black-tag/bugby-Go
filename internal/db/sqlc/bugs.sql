@@ -56,26 +56,36 @@ ORDER BY created_at DESC;
 SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
 FROM bugs
 WHERE deleted_at IS NULL
+ORDER BY created_at DESC
+LIMIT sqlc.arg('page_limit') OFFSET sqlc.arg('page_offset');
+
+-- name: ListBugsFiltered :many
+SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
+FROM bugs
+WHERE deleted_at IS NULL
   AND (
-    $3 = ''
-    OR title ILIKE '%' || $3 || '%'
-    OR description ILIKE '%' || $3 || '%'
-    OR status ILIKE '%' || $3 || '%'
-    OR priority ILIKE '%' || $3 || '%'
+    strpos(lower(title), lower(sqlc.arg('search_term'))) > 0
+    OR strpos(lower(description), lower(sqlc.arg('search_term'))) > 0
+    OR strpos(lower(status), lower(sqlc.arg('search_term'))) > 0
+    OR strpos(lower(priority), lower(sqlc.arg('search_term'))) > 0
   )
 ORDER BY created_at DESC
-LIMIT $1 OFFSET $2;
+LIMIT sqlc.arg('page_limit') OFFSET sqlc.arg('page_offset');
 
 -- name: CountBugs :one
 SELECT COUNT(*)::bigint
 FROM bugs
+WHERE deleted_at IS NULL;
+
+-- name: CountBugsFiltered :one
+SELECT COUNT(*)::bigint
+FROM bugs
 WHERE deleted_at IS NULL
   AND (
-    $1 = ''
-    OR title ILIKE '%' || $1 || '%'
-    OR description ILIKE '%' || $1 || '%'
-    OR status ILIKE '%' || $1 || '%'
-    OR priority ILIKE '%' || $1 || '%'
+    strpos(lower(title), lower(sqlc.arg('search_term'))) > 0
+    OR strpos(lower(description), lower(sqlc.arg('search_term'))) > 0
+    OR strpos(lower(status), lower(sqlc.arg('search_term'))) > 0
+    OR strpos(lower(priority), lower(sqlc.arg('search_term'))) > 0
   );
 
 -- name: GetUserSpecificBugs :many

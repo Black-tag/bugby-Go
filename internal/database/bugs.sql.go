@@ -15,17 +15,29 @@ const countBugs = `-- name: CountBugs :one
 SELECT COUNT(*)::bigint
 FROM bugs
 WHERE deleted_at IS NULL
+`
+
+func (q *Queries) CountBugs(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countBugs)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countBugsFiltered = `-- name: CountBugsFiltered :one
+SELECT COUNT(*)::bigint
+FROM bugs
+WHERE deleted_at IS NULL
   AND (
-    $1 = ''
-    OR title ILIKE '%' || $1 || '%'
-    OR description ILIKE '%' || $1 || '%'
-    OR status ILIKE '%' || $1 || '%'
-    OR priority ILIKE '%' || $1 || '%'
+    strpos(lower(title), lower($1)) > 0
+    OR strpos(lower(description), lower($1)) > 0
+    OR strpos(lower(status), lower($1)) > 0
+    OR strpos(lower(priority), lower($1)) > 0
   )
 `
 
-func (q *Queries) CountBugs(ctx context.Context, dollar_1 interface{}) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countBugs, dollar_1)
+func (q *Queries) CountBugsFiltered(ctx context.Context, searchTerm string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countBugsFiltered, searchTerm)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -218,25 +230,72 @@ const listBugs = `-- name: ListBugs :many
 SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
 FROM bugs
 WHERE deleted_at IS NULL
-  AND (
-    $3 = ''
-    OR title ILIKE '%' || $3 || '%'
-    OR description ILIKE '%' || $3 || '%'
-    OR status ILIKE '%' || $3 || '%'
-    OR priority ILIKE '%' || $3 || '%'
-  )
 ORDER BY created_at DESC
-LIMIT $1 OFFSET $2
+LIMIT $2 OFFSET $1
 `
 
 type ListBugsParams struct {
-	Limit   int32
-	Offset  int32
-	Column3 interface{}
+	PageOffset int32
+	PageLimit  int32
 }
 
 func (q *Queries) ListBugs(ctx context.Context, arg ListBugsParams) ([]Bug, error) {
-	rows, err := q.db.QueryContext(ctx, listBugs, arg.Limit, arg.Offset, arg.Column3)
+	rows, err := q.db.QueryContext(ctx, listBugs, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Bug
+	for rows.Next() {
+		var i Bug
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Description,
+			&i.PostedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AssignedT0,
+			&i.AssignedBy,
+			&i.Status,
+			&i.Priority,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBugsFiltered = `-- name: ListBugsFiltered :many
+SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
+FROM bugs
+WHERE deleted_at IS NULL
+  AND (
+    strpos(lower(title), lower($1)) > 0
+    OR strpos(lower(description), lower($1)) > 0
+    OR strpos(lower(status), lower($1)) > 0
+    OR strpos(lower(priority), lower($1)) > 0
+  )
+ORDER BY created_at DESC
+LIMIT $3 OFFSET $2
+`
+
+type ListBugsFilteredParams struct {
+	SearchTerm string
+	PageOffset int32
+	PageLimit  int32
+}
+
+func (q *Queries) ListBugsFiltered(ctx context.Context, arg ListBugsFilteredParams) ([]Bug, error) {
+	rows, err := q.db.QueryContext(ctx, listBugsFiltered, arg.SearchTerm, arg.PageOffset, arg.PageLimit)
 	if err != nil {
 		return nil, err
 	}

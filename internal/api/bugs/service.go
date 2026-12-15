@@ -90,8 +90,6 @@ func (service *BugService) ListBugs(ctx context.Context, query url.Values) (BugL
 	if err != nil {
 		return BugListResponse{}, err
 	}
-	search = strings.TrimSpace(search)
-
 	bugs, err := service.repo.ListBugs(ctx, ListBugsParams{
 		Search: search,
 		Limit:  int32(limit),

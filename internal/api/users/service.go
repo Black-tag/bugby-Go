@@ -84,8 +84,6 @@ func (service *UserService) ListUsers(ctx context.Context, query url.Values) (Us
 	if err != nil {
 		return UserListResponse{}, err
 	}
-	search = strings.TrimSpace(search)
-
 	listParams := ListUsersParams{
 		Search: search,
 		Limit:  int32(limit),

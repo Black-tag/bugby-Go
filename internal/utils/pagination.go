@@ -14,6 +14,9 @@ const (
 // ParseListParams reads optional search, limit, and skip from query values.
 func ParseListParams(values url.Values) (search string, limit, skip int, err error) {
 	search = values.Get("search")
+	if search == "" {
+		search = values.Get("q")
+	}
 
 	limit = DefaultListLimit
 	if raw := values.Get("limit"); raw != "" {

@@ -75,25 +75,43 @@ SELECT
 FROM users u
 JOIN roles r ON u.role_id = r.id
 WHERE u.deleted_at IS NULL
+ORDER BY u.created_at DESC
+LIMIT sqlc.arg('page_limit') OFFSET sqlc.arg('page_offset');
+
+-- name: ListUsersFiltered :many
+SELECT
+    u.id,
+    u.username,
+    u.email,
+    u.created_at,
+    u.updated_at,
+    r.name AS role_name
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.deleted_at IS NULL
   AND (
-    $3 = ''
-    OR u.username ILIKE '%' || $3 || '%'
-    OR u.email ILIKE '%' || $3 || '%'
-    OR r.name ILIKE '%' || $3 || '%'
+    strpos(lower(u.username), lower(sqlc.arg('search_term'))) > 0
+    OR strpos(lower(u.email), lower(sqlc.arg('search_term'))) > 0
+    OR strpos(lower(r.name), lower(sqlc.arg('search_term'))) > 0
   )
 ORDER BY u.created_at DESC
-LIMIT $1 OFFSET $2;
+LIMIT sqlc.arg('page_limit') OFFSET sqlc.arg('page_offset');
 
 -- name: CountUsers :one
 SELECT COUNT(*)::bigint
 FROM users u
 JOIN roles r ON u.role_id = r.id
+WHERE u.deleted_at IS NULL;
+
+-- name: CountUsersFiltered :one
+SELECT COUNT(*)::bigint
+FROM users u
+JOIN roles r ON u.role_id = r.id
 WHERE u.deleted_at IS NULL
   AND (
-    $1 = ''
-    OR u.username ILIKE '%' || $1 || '%'
-    OR u.email ILIKE '%' || $1 || '%'
-    OR r.name ILIKE '%' || $1 || '%'
+    strpos(lower(u.username), lower(sqlc.arg('search_term'))) > 0
+    OR strpos(lower(u.email), lower(sqlc.arg('search_term'))) > 0
+    OR strpos(lower(r.name), lower(sqlc.arg('search_term'))) > 0
   );
 
 -- name: DeleteUserByID :one

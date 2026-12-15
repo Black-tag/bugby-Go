@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/blacktag/bugby-Go/internal/database"
+	"github.com/blacktag/bugby-Go/internal/utils"
 	"github.com/google/uuid"
 )
 
@@ -94,13 +95,40 @@ func (repo *userRepository) DeleteUserByID(ctx context.Context, id uuid.UUID) er
 }
 
 func (repo *userRepository) ListUsers(ctx context.Context, params ListUsersParams) ([]database.ListUsersRow, error) {
-	return repo.db.ListUsers(ctx, database.ListUsersParams{
-		Limit:   params.Limit,
-		Offset:  params.Offset,
-		Column3: params.Search,
+	term := utils.NormalizeSearchTerm(params.Search)
+	page := database.ListUsersParams{
+		PageOffset: params.Offset,
+		PageLimit:  params.Limit,
+	}
+	if term == "" {
+		return repo.db.ListUsers(ctx, page)
+	}
+	filtered, err := repo.db.ListUsersFiltered(ctx, database.ListUsersFilteredParams{
+		SearchTerm: term,
+		PageOffset: params.Offset,
+		PageLimit:  params.Limit,
 	})
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]database.ListUsersRow, len(filtered))
+	for i, row := range filtered {
+		rows[i] = database.ListUsersRow{
+			ID:        row.ID,
+			Username:  row.Username,
+			Email:     row.Email,
+			CreatedAt: row.CreatedAt,
+			UpdatedAt: row.UpdatedAt,
+			RoleName:  row.RoleName,
+		}
+	}
+	return rows, nil
 }
 
 func (repo *userRepository) CountUsers(ctx context.Context, search string) (int64, error) {
-	return repo.db.CountUsers(ctx, search)
+	term := utils.NormalizeSearchTerm(search)
+	if term == "" {
+		return repo.db.CountUsers(ctx)
+	}
+	return repo.db.CountUsersFiltered(ctx, term)
 }
