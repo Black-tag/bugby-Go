@@ -31,7 +31,7 @@ import (
 	"github.com/blacktag/bugby-Go/internal/database"
 	_ "github.com/blacktag/bugby-Go/internal/docs"
 	"github.com/blacktag/bugby-Go/internal/metrics"
-	// "github.com/blacktag/bugby-Go/internal/middleware"
+	"github.com/blacktag/bugby-Go/internal/middleware"
 	// "github.com/casbin/casbin/v2"
 	// "github.com/casbin/casbin/v2/model"
 	// fileadapter "github.com/casbin/casbin/v2/persist/file-adapter"
@@ -39,6 +39,7 @@ import (
 	_ "github.com/lib/pq"
 	// "github.com/prometheus/client_golang/prometheus"
 	// httpswagger "github.com/swaggo/http-swagger"
+	"github.com/blacktag/bugby-Go/internal/api/bugs"
 	"github.com/blacktag/bugby-Go/internal/api/users"
 	"github.com/blacktag/bugby-Go/internal/config"
 )
@@ -95,6 +96,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	users.RegisterRoutes(mux, dbQueries, users.RouteOptions{})
+	bugs.RegisterRoutes(mux, dbQueries, bugs.RouteOptions{})
 	// muxWithMetrics := loggingMiddleware(mux)
 
 	// // protected := authMiddleware(middleware.Authorization(enforcer)(http.HandlerFunc(cfg.DeleteBugByIDHandler)))
@@ -113,6 +115,8 @@ func main() {
 	// mux.Handle("GET /api/users/me/bugs", authMiddleware(cachingMiddleware(http.HandlerFunc(cfg.GetUserSpecificBugs))))
 	mux.Handle("/metrics/", metrics.Handler())
 
+	handler := middleware.RequestLogger()(mux)
+
 	// mux.HandleFunc("GET /test", func(w http.ResponseWriter, r *http.Request) {
 	// 	slog.Info("TEST LOG MESSAGE", "key", "value")
 	// 	if _, err := w.Write([]byte("Check console logs")); err != nil {
@@ -124,8 +128,8 @@ func main() {
 	// muxWithLimiter := ratelimiter.Limit(muxWithMetrics)
 
 	server := &http.Server{
-		Addr: ":" + cfg.Port,
-		Handler: mux,
+		Addr:    ":" + cfg.Port,
+		Handler: handler,
 	}
 
 	done := make(chan os.Signal, 1)

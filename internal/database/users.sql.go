@@ -12,6 +12,39 @@ import (
 	"github.com/google/uuid"
 )
 
+const countUsers = `-- name: CountUsers :one
+SELECT COUNT(*)::bigint
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.deleted_at IS NULL
+`
+
+func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUsers)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countUsersFiltered = `-- name: CountUsersFiltered :one
+SELECT COUNT(*)::bigint
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.deleted_at IS NULL
+  AND (
+    strpos(lower(u.username), lower($1)) > 0
+    OR strpos(lower(u.email), lower($1)) > 0
+    OR strpos(lower(r.name), lower($1)) > 0
+  )
+`
+
+func (q *Queries) CountUsersFiltered(ctx context.Context, searchTerm string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUsersFiltered, searchTerm)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, created_at, updated_at, email, username, role_id, password_hash)
 VALUES (
@@ -212,6 +245,130 @@ func (q *Queries) GetUserWithRoleByID(ctx context.Context, id uuid.UUID) (GetUse
 		&i.RoleName,
 	)
 	return i, err
+}
+
+const listUsers = `-- name: ListUsers :many
+SELECT
+    u.id,
+    u.username,
+    u.email,
+    u.created_at,
+    u.updated_at,
+    r.name AS role_name
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.deleted_at IS NULL
+ORDER BY u.created_at DESC
+LIMIT $2 OFFSET $1
+`
+
+type ListUsersParams struct {
+	PageOffset int32
+	PageLimit  int32
+}
+
+type ListUsersRow struct {
+	ID        uuid.UUID
+	Username  string
+	Email     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	RoleName  string
+}
+
+func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUsers, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersRow
+	for rows.Next() {
+		var i ListUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.Email,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RoleName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUsersFiltered = `-- name: ListUsersFiltered :many
+SELECT
+    u.id,
+    u.username,
+    u.email,
+    u.created_at,
+    u.updated_at,
+    r.name AS role_name
+FROM users u
+JOIN roles r ON u.role_id = r.id
+WHERE u.deleted_at IS NULL
+  AND (
+    strpos(lower(u.username), lower($1)) > 0
+    OR strpos(lower(u.email), lower($1)) > 0
+    OR strpos(lower(r.name), lower($1)) > 0
+  )
+ORDER BY u.created_at DESC
+LIMIT $3 OFFSET $2
+`
+
+type ListUsersFilteredParams struct {
+	SearchTerm string
+	PageOffset int32
+	PageLimit  int32
+}
+
+type ListUsersFilteredRow struct {
+	ID        uuid.UUID
+	Username  string
+	Email     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	RoleName  string
+}
+
+func (q *Queries) ListUsersFiltered(ctx context.Context, arg ListUsersFilteredParams) ([]ListUsersFilteredRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUsersFiltered, arg.SearchTerm, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersFilteredRow
+	for rows.Next() {
+		var i ListUsersFilteredRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.Email,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RoleName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateUser = `-- name: UpdateUser :one

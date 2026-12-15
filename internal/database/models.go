@@ -20,6 +20,9 @@ type Bug struct {
 	UpdatedAt   time.Time
 	AssignedT0  uuid.NullUUID
 	AssignedBy  uuid.NullUUID
+	Status      string
+	Priority    string
+	DeletedAt   sql.NullTime
 }
 
 type GooseDbVersion struct {
