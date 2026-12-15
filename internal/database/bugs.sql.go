@@ -7,33 +7,54 @@ package database
 
 import (
 	"context"
-	"database/sql"
 
 	"github.com/google/uuid"
 )
 
 const createBug = `-- name: CreateBug :one
-INSERT INTO bugs (id, title, description, posted_by, created_at, updated_at)
+INSERT INTO bugs (
+    id,
+    title,
+    description,
+    posted_by,
+    status,
+    priority,
+    assigned_t0,
+    created_at,
+    updated_at
+)
 VALUES (
     gen_random_uuid(),
     $1,
     $2,
     $3,
+    $4,
+    $5,
+    $6,
     NOW(),
     NOW()
-    
 )
-RETURNING id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by
+RETURNING id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
 `
 
 type CreateBugParams struct {
 	Title       string
 	Description string
 	PostedBy    uuid.UUID
+	Status      string
+	Priority    string
+	AssignedT0  uuid.NullUUID
 }
 
 func (q *Queries) CreateBug(ctx context.Context, arg CreateBugParams) (Bug, error) {
-	row := q.db.QueryRowContext(ctx, createBug, arg.Title, arg.Description, arg.PostedBy)
+	row := q.db.QueryRowContext(ctx, createBug,
+		arg.Title,
+		arg.Description,
+		arg.PostedBy,
+		arg.Status,
+		arg.Priority,
+		arg.AssignedT0,
+	)
 	var i Bug
 	err := row.Scan(
 		&i.ID,
@@ -44,22 +65,31 @@ func (q *Queries) CreateBug(ctx context.Context, arg CreateBugParams) (Bug, erro
 		&i.UpdatedAt,
 		&i.AssignedT0,
 		&i.AssignedBy,
+		&i.Status,
+		&i.Priority,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
-const deleteBugByID = `-- name: DeleteBugByID :exec
-DELETE FROM bugs
-WHERE id = $1
+const deleteBugByID = `-- name: DeleteBugByID :one
+UPDATE bugs
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id
 `
 
-func (q *Queries) DeleteBugByID(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, deleteBugByID, id)
-	return err
+func (q *Queries) DeleteBugByID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, deleteBugByID, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const getAllBugs = `-- name: GetAllBugs :many
-SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by FROM bugs
+SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
+FROM bugs
+WHERE deleted_at IS NULL
 ORDER BY created_at DESC
 `
 
@@ -81,6 +111,9 @@ func (q *Queries) GetAllBugs(ctx context.Context) ([]Bug, error) {
 			&i.UpdatedAt,
 			&i.AssignedT0,
 			&i.AssignedBy,
+			&i.Status,
+			&i.Priority,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -95,13 +128,14 @@ func (q *Queries) GetAllBugs(ctx context.Context) ([]Bug, error) {
 	return items, nil
 }
 
-const getBugsByID = `-- name: GetBugsByID :one
-SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by FROM bugs
-WHERE Id = $1
+const getBugByID = `-- name: GetBugByID :one
+SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
+FROM bugs
+WHERE id = $1 AND deleted_at IS NULL
 `
 
-func (q *Queries) GetBugsByID(ctx context.Context, id uuid.UUID) (Bug, error) {
-	row := q.db.QueryRowContext(ctx, getBugsByID, id)
+func (q *Queries) GetBugByID(ctx context.Context, id uuid.UUID) (Bug, error) {
+	row := q.db.QueryRowContext(ctx, getBugByID, id)
 	var i Bug
 	err := row.Scan(
 		&i.ID,
@@ -112,13 +146,17 @@ func (q *Queries) GetBugsByID(ctx context.Context, id uuid.UUID) (Bug, error) {
 		&i.UpdatedAt,
 		&i.AssignedT0,
 		&i.AssignedBy,
+		&i.Status,
+		&i.Priority,
+		&i.DeletedAt,
 	)
 	return i, err
 }
 
 const getUserSpecificBugs = `-- name: GetUserSpecificBugs :many
-SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by FROM bugs
-WHERE posted_by = $1
+SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
+FROM bugs
+WHERE posted_by = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetUserSpecificBugs(ctx context.Context, postedBy uuid.UUID) ([]Bug, error) {
@@ -139,6 +177,9 @@ func (q *Queries) GetUserSpecificBugs(ctx context.Context, postedBy uuid.UUID) (
 			&i.UpdatedAt,
 			&i.AssignedT0,
 			&i.AssignedBy,
+			&i.Status,
+			&i.Priority,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -153,22 +194,50 @@ func (q *Queries) GetUserSpecificBugs(ctx context.Context, postedBy uuid.UUID) (
 	return items, nil
 }
 
-const updateBugByID = `-- name: UpdateBugByID :exec
+const updateBug = `-- name: UpdateBug :one
 UPDATE bugs
-SET 
-    title = COALESCE($2, title),
-    description = COALESCE($3, description),
-    updated_at = Now()
-WHERE id = $1
+SET
+    title = $2,
+    description = $3,
+    status = $4,
+    priority = $5,
+    assigned_t0 = $6,
+    updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
 `
 
-type UpdateBugByIDParams struct {
+type UpdateBugParams struct {
 	ID          uuid.UUID
-	Title       sql.NullString
-	Description sql.NullString
+	Title       string
+	Description string
+	Status      string
+	Priority    string
+	AssignedT0  uuid.NullUUID
 }
 
-func (q *Queries) UpdateBugByID(ctx context.Context, arg UpdateBugByIDParams) error {
-	_, err := q.db.ExecContext(ctx, updateBugByID, arg.ID, arg.Title, arg.Description)
-	return err
+func (q *Queries) UpdateBug(ctx context.Context, arg UpdateBugParams) (Bug, error) {
+	row := q.db.QueryRowContext(ctx, updateBug,
+		arg.ID,
+		arg.Title,
+		arg.Description,
+		arg.Status,
+		arg.Priority,
+		arg.AssignedT0,
+	)
+	var i Bug
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.PostedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AssignedT0,
+		&i.AssignedBy,
+		&i.Status,
+		&i.Priority,
+		&i.DeletedAt,
+	)
+	return i, err
 }

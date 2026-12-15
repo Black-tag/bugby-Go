@@ -39,6 +39,7 @@ import (
 	_ "github.com/lib/pq"
 	// "github.com/prometheus/client_golang/prometheus"
 	// httpswagger "github.com/swaggo/http-swagger"
+	"github.com/blacktag/bugby-Go/internal/api/bugs"
 	"github.com/blacktag/bugby-Go/internal/api/users"
 	"github.com/blacktag/bugby-Go/internal/config"
 )
@@ -95,6 +96,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	users.RegisterRoutes(mux, dbQueries, users.RouteOptions{})
+	bugs.RegisterRoutes(mux, dbQueries, bugs.RouteOptions{})
 	// muxWithMetrics := loggingMiddleware(mux)
 
 	// // protected := authMiddleware(middleware.Authorization(enforcer)(http.HandlerFunc(cfg.DeleteBugByIDHandler)))

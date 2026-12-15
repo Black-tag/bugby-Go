@@ -1,40 +1,58 @@
 -- name: CreateBug :one
-INSERT INTO bugs (id, title, description, posted_by, created_at, updated_at)
+INSERT INTO bugs (
+    id,
+    title,
+    description,
+    posted_by,
+    status,
+    priority,
+    assigned_t0,
+    created_at,
+    updated_at
+)
 VALUES (
     gen_random_uuid(),
     $1,
     $2,
     $3,
+    $4,
+    $5,
+    $6,
     NOW(),
     NOW()
-    
 )
-RETURNING *;
+RETURNING id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at;
 
+-- name: GetBugByID :one
+SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
+FROM bugs
+WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: UpdateBug :one
+UPDATE bugs
+SET
+    title = $2,
+    description = $3,
+    status = $4,
+    priority = $5,
+    assigned_t0 = $6,
+    updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at;
+
+-- name: DeleteBugByID :one
+UPDATE bugs
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id;
 
 -- name: GetAllBugs :many
-SELECT * FROM bugs
+SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
+FROM bugs
+WHERE deleted_at IS NULL
 ORDER BY created_at DESC;
 
--- name: GetBugsByID :one
-SELECT * FROM bugs
-WHERE Id = $1;
-
-
--- name: UpdateBugByID :exec
-UPDATE bugs
-SET 
-    title = COALESCE(sqlc.narg('title'), title),
-    description = COALESCE(sqlc.narg('description'), description),
-    updated_at = Now()
-WHERE id = $1;
-
--- name: DeleteBugByID :exec
-DELETE FROM bugs
-WHERE id = $1;
-
-
 -- name: GetUserSpecificBugs :many
-SELECT * FROM bugs
-WHERE posted_by = $1;
-
+SELECT id, title, description, posted_by, created_at, updated_at, assigned_t0, assigned_by, status, priority, deleted_at
+FROM bugs
+WHERE posted_by = $1 AND deleted_at IS NULL;

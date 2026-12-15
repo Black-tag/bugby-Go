@@ -1,0 +1,11 @@
+-- +goose Up
+ALTER TABLE bugs
+    ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'open',
+    ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'medium',
+    ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+-- +goose Down
+ALTER TABLE bugs
+    DROP COLUMN IF EXISTS deleted_at,
+    DROP COLUMN IF EXISTS priority,
+    DROP COLUMN IF EXISTS status;

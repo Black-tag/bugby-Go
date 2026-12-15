@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 44zkA4CNgxZ5ZfdHKtFYj3bnCcjpMi9uQHtbvcE4xYuhNXxuLfOzrynmwRcJcia
+\restrict j9Ecaf4depbkvjxdujWkJiiS0Iw1c03gyltz36cF1lpuESosEzoPZTPVNEgDlG8
 
 -- Dumped from database version 18.6 (Debian 18.6-1.pgdg13+2)
 -- Dumped by pg_dump version 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1)
@@ -35,7 +35,10 @@ CREATE TABLE public.bugs (
     created_at timestamp without time zone NOT NULL,
     updated_at timestamp without time zone NOT NULL,
     assigned_t0 uuid,
-    assigned_by uuid
+    assigned_by uuid,
+    status text DEFAULT 'open'::text NOT NULL,
+    priority text DEFAULT 'medium'::text NOT NULL,
+    deleted_at timestamp with time zone
 );
 
 
@@ -183,5 +186,5 @@ ALTER TABLE ONLY public.users
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 44zkA4CNgxZ5ZfdHKtFYj3bnCcjpMi9uQHtbvcE4xYuhNXxuLfOzrynmwRcJcia
+\unrestrict j9Ecaf4depbkvjxdujWkJiiS0Iw1c03gyltz36cF1lpuESosEzoPZTPVNEgDlG8
 
